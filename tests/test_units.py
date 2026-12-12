@@ -213,6 +213,38 @@ class ExternalValues(unittest.TestCase):
         self.assertEqual(d.upstream, ["172.20.10.1"])
 
 
+class HostFirewall(unittest.TestCase):
+    """Tailscale and Docker drop tunnel traffic unless gre1 is accepted in their chains."""
+
+    def _history(self, check_rc):
+        import subprocess
+        from uhg.config import Config
+        from uhg.datapath import Datapath
+        history = []
+
+        def run(cmd, check=False, stdin=None):
+            history.append(cmd)
+            return subprocess.CompletedProcess([], check_rc if " -C " in cmd else 0, "", "")
+        Datapath(Config(), run=run, gre_kind="existing")._pass_host_firewall()
+        return [c for c in history if " -I " in c]
+
+    def test_missing_rules_are_inserted(self):
+        self.assertEqual(self._history(1), ["iptables -w 5 -I ts-input -i gre1 -j ACCEPT",
+                                            "iptables -w 5 -I DOCKER-USER -i gre1 -j ACCEPT",
+                                            "iptables -w 5 -I DOCKER-USER -o gre1 -j ACCEPT"])
+
+    def test_existing_rules_are_not_duplicated(self):
+        self.assertEqual(self._history(0), [])
+
+
+class NoSystemd(unittest.TestCase):
+    def test_cli_works_without_systemctl(self):
+        from unittest import mock
+        from uhg import main
+        with mock.patch("subprocess.run", side_effect=FileNotFoundError("systemctl")):
+            self.assertFalse(main.systemctl("is-active", "x"))
+
+
 class PathMTU(unittest.TestCase):
     """Hotspot path MTU: probing, route MTU lock and MSS clamp."""
 
