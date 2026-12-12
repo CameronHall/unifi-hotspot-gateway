@@ -114,8 +114,9 @@ check "ICMP" udm ping -c2 -W1 -q 9.9.9.9
 check "TCP :443" udm python3 -c "import socket;socket.create_connection(('13.224.181.11',443),3)"
 
 echo "== 4. Hotspot: real WPA2 association and DHCP"
-api -X POST -d '{}' localhost:8088/api/scan | tee "$W/scan.json" | python3 -c 'import sys,json;sys.exit(sys.argv[1] not in [n["ssid"] for n in json.load(sys.stdin)])' "$SSID" \
-  && ok "scan finds the phone" || bad "scan does not find the phone: $(cat "$W/scan.json")"
+scan_finds() { api -X POST -d '{}' localhost:8088/api/scan \
+  | python3 -c 'import sys,json;sys.exit(sys.argv[1] not in [n["ssid"] for n in json.load(sys.stdin)])' "$SSID"; }
+check "scan finds the phone" wait_for 5 scan_finds    # the radio's first scan outlasts one request
 api -X POST -d '{"seconds":60}' localhost:8088/api/test >/dev/null
 check "joins and becomes ACTIVE" wait_for 60 is_state ACTIVE
 ip=$(status 's["hotspot"]["ip"]')
