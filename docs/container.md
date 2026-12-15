@@ -41,13 +41,13 @@ Ports 8088, 5399 and 9443 have to be free on the host.
 
 ```bash
 docker run --rm --privileged --network host -v /lib/modules:/lib/modules:ro \
-  ghcr.io/cameronhall/unifi-hotspot-gateway:main host-setup
+  ghcr.io/zachdekoning/unifi-hotspot-gateway:main host-setup
 ```
 
 ```bash
 docker run -d --name uhg --restart unless-stopped --stop-timeout 60 --network host \
   --cap-drop ALL --cap-add NET_ADMIN --cap-add NET_RAW --cap-add NET_BIND_SERVICE \
-  -v uhg-data:/data ghcr.io/cameronhall/unifi-hotspot-gateway:main
+  -v uhg-data:/data ghcr.io/zachdekoning/unifi-hotspot-gateway:main
 ```
 
 `host-setup` has to run again after a reboot.
