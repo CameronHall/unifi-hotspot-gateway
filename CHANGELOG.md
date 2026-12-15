@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Container image for Docker and Kubernetes, see [docs/container.md](docs/container.md).
+  `UHG_MAC` gives the gateway a MAC address of its own, so UniFi doesn't mix it up with the host.
 - Works on hosts that also run Tailscale or Docker. Tailscale's firewall dropped UniFi's health
   checks (the tunnel's addresses are in its `100.64.0.0/10`), Docker's the forwarded traffic.
 - `uhg url` and `uhg reset-password` work on hosts without systemd.

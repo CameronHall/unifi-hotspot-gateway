@@ -237,6 +237,39 @@ class HostFirewall(unittest.TestCase):
         self.assertEqual(self._history(0), [])
 
 
+class DeviceMAC(unittest.TestCase):
+    """A different MAC is a different device to UniFi: the old adoption must not survive it."""
+    HOST, OWN = "74:ac:b9:00:00:01", "02:11:22:33:44:55"
+
+    def setUp(self):
+        import tempfile
+        from uhg.config import Config, State
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cfg, self.state = Config(), State(Path(tmp.name) / "state.json")
+        self.state.update(authkey="k", adopted=True)
+
+    def _set(self, mac, current):
+        from uhg.config import set_device_mac
+        return set_device_mac(self.cfg, self.state, mac, current)
+
+    def test_new_mac_resets_adoption(self):
+        self.assertTrue(self._set("02-11-22-33-44-55", self.HOST))
+        self.assertEqual(self.cfg.device_mac, self.OWN)
+        self.assertIsNone(self.state.get("authkey"))
+
+    def test_same_mac_keeps_adoption(self):
+        self.assertFalse(self._set(self.OWN.upper(), self.OWN))
+        self.assertFalse(self._set(self.HOST, self.HOST.upper()))
+        self.assertEqual(self.state.get("authkey"), "k")
+
+    def test_invalid_mac_changes_nothing(self):
+        for mac in ("", "nonsense", "02:11:22:33:44", "00:00:00:00:00:00", "03:11:22:33:44:55", self.OWN + "\nx"):
+            with self.subTest(mac), self.assertRaises(ValueError):
+                self._set(mac, self.HOST)
+        self.assertEqual((self.cfg.device_mac, self.state.get("authkey")), ("", "k"))
+
+
 class NoSystemd(unittest.TestCase):
     def test_cli_works_without_systemctl(self):
         from unittest import mock

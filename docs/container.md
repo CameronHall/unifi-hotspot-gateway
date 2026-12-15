@@ -25,9 +25,21 @@ expects a udev daemon.
 |---|---|---|
 | `UHG_LAN` | interface of the default route | wired interface on the UniFi LAN |
 | `UHG_WIFI` | first wireless interface | interface that joins the hotspot |
+| `UHG_MAC` | MAC of `UHG_LAN` | MAC address the gateway reports to UniFi, see below |
 
 If set, these override `config.json`. Everything else is configured as in
 [Configuration](configuration.md), with `/data` in place of `/etc/uhg` and `/var/lib/uhg`.
+
+## A MAC address of its own
+
+UniFi identifies devices by MAC address. By default the gateway reports the one of the host's
+LAN interface, so UniFi shows the host itself as the "U5G Max". To keep them apart, set
+`UHG_MAC` to a made-up, locally administered address that nothing else on the network uses,
+such as `02:` followed by five random bytes.
+
+To UniFi, a changed address is a new device. The container drops its old adoption when it
+starts with a different one: **Forget** the old U5G Max in UniFi Network, then adopt the new one.
+Removing `UHG_MAC` again keeps the last address, because it is stored in `config.json`.
 
 ## The host must leave the Wi-Fi card alone
 
@@ -59,8 +71,8 @@ Use a Deployment with one replica and the `Recreate` strategy, `hostNetwork: tru
 with the Wi-Fi card, and `host-setup` as a privileged init container. The namespace must
 allow the `privileged` Pod Security level.
 
-- The node keeps its own identity, and UniFi additionally shows it as a "U5G Max" with the
-  same MAC address. Set `device_mac` in `config.json` before adopting if you don't want that.
+- Set `UHG_MAC` if UniFi should show the node and the gateway as
+  [separate devices](#a-mac-address-of-its-own).
 - **Calico:** with the default `first-found` address detection, calico-node picks the node's
   address from the first interface that has one. That must stay the LAN interface while a hotspot
   is joined: pin it with `IP_AUTODETECTION_METHOD=interface=<lan>` or `kubernetes-internal-ip`.

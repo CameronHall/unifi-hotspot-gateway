@@ -28,11 +28,20 @@ all=$(cat $conf/conf/all/rp_filter) wifi=$(cat "$conf/conf/$WIFI/rp_filter")
 # ------------------------------------------------------------------ config
 umask 077
 python3 - "$LAN" "$WIFI" <<'PY'
-import sys
-from uhg.config import CONFIG_PATH, Config
+import os, sys
+from dataclasses import asdict
+from uhg.config import CONFIG_PATH, Config, State, set_device_mac
+from uhg.sysinfo import iface_mac
 cfg = Config.load()
-if not CONFIG_PATH.exists() or cfg.needs_save or [cfg.lan_iface, cfg.wifi_iface] != sys.argv[1:]:
-    cfg.lan_iface, cfg.wifi_iface = sys.argv[1:]
+before = asdict(cfg)
+cfg.lan_iface, cfg.wifi_iface = sys.argv[1:]
+if mac := os.environ.get("UHG_MAC"):
+    try:
+        if set_device_mac(cfg, State(), mac, cfg.device_mac or iface_mac(cfg.lan_iface)):
+            print(f"container: device MAC is now {cfg.device_mac}: adopt the gateway in UniFi Network", file=sys.stderr)
+    except ValueError as e:
+        sys.exit(f"container: ERROR: UHG_MAC: {e}")
+if not CONFIG_PATH.exists() or cfg.needs_save or asdict(cfg) != before:
     cfg.save()
 PY
 mkdir -p /etc/NetworkManager/conf.d
